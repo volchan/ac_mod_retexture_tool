@@ -18,23 +18,17 @@ fn escape_control_chars_in_strings(content: &str) -> String {
     let mut in_string = false;
     let mut escaped = false;
     for c in content.chars() {
-        if in_string && !escaped && (c as u32) < 0x20 {
-            match c {
-                '\n' => out.push_str("\\n"),
-                '\r' => out.push_str("\\r"),
-                '\t' => out.push_str("\\t"),
-                _ => out.push_str(&format!("\\u{:04x}", c as u32)),
-            }
+        if in_string && (c as u32) < 0x20 {
+            out.push_str(&format!("\\u{:04x}", c as u32));
             continue;
         }
         out.push(c);
-        if in_string {
-            escaped = !escaped && c == '\\';
-            if c == '"' && !escaped {
-                in_string = false;
-            }
+        if escaped {
+            escaped = false;
+        } else if in_string && c == '\\' {
+            escaped = true;
         } else if c == '"' {
-            in_string = true;
+            in_string = !in_string;
         }
     }
     out
@@ -61,6 +55,12 @@ mod tests {
         let v = parse_ui_json(r#"{"a": "say \"hi\"\\", "b": "c"}"#).unwrap();
         assert_eq!(v["a"], "say \"hi\"\\");
         assert_eq!(v["b"], "c");
+    }
+
+    #[test]
+    fn escapes_control_char_after_single_escaped_quote() {
+        let v = parse_ui_json("{\"a\": \"say \\\" then\nnewline\"}").unwrap();
+        assert_eq!(v["a"], "say \" then\nnewline");
     }
 
     #[test]
